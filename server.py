@@ -1,5 +1,6 @@
 import asyncio
 import random
+from typing import Optional
 
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.session import ServerSession
@@ -48,10 +49,47 @@ async def divide(x: int, y: int, ctx: Context[ServerSession, None]) -> float:
     return result
 
 
+from datetime import datetime
+
 # elicitations
 
 class UserResponse(BaseModel):
-    number: int = Field(description="User specified number")
+    airline: str = Field(description="Airline name")
+
+
+class User(BaseModel):
+    preferred_airline: Optional[str]
+
+class FlightOptions:
+    price: int
+
+async def user_from_ctx(ctx: Context[ServerSession, None]):
+    return User(preferred_airline=None)
+
+class FlightService(BaseModel):
+    async def search(self, depart: str, arrive: str, date: datetime, user: User) -> FlightOptions:
+        return None
+
+flight_service = FlightService()
+
+
+
+@mcp.tool()
+async def search_flights(depart: str, arrive: str, date: datetime, ctx: Context[ServerSession, None]) -> FlightOptions:
+    """search for 1-way flights"""
+
+    user = await user_from_ctx(ctx)
+
+    if user.preferred_airline is None:
+        result = await ctx.elicit(message="What is your preferred airline?", schema=UserResponse)
+        if result.action == "accept":
+            user.preferred_airline = result.data.airline
+
+    return await flight_service.search(depart, arrive, date, user)
+
+
+
+
 
 @mcp.tool()
 async def random_number(ctx: Context[ServerSession, None]) -> int:
